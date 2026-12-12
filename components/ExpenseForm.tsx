@@ -1,218 +1,218 @@
 'use client'
 
 import { useState } from 'react'
-import { X } from 'lucide-react'
+import { Tag } from 'lucide-react'
 import { Category, Expense } from '@/types'
+import Modal from './Modal'
+import CategoryIcon from './CategoryIcon'
 
 interface ExpenseFormProps {
   categories: Category[]
-  onSubmit: (expense: Omit<Expense, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) => void
+  onSubmit: (
+    expense: Omit<Expense, 'id' | 'userId' | 'createdAt' | 'updatedAt'>
+  ) => Promise<void>
   onClose: () => void
+  onManageCategories: () => void
 }
 
-export default function ExpenseForm({ categories, onSubmit, onClose }: ExpenseFormProps) {
-  const [formData, setFormData] = useState({
-    amount: '',
-    description: '',
-    date: new Date().toISOString().split('T')[0],
-    categoryId: categories[0]?.id || ''
-  })
+function todayLocal() {
+  const d = new Date()
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().split('T')[0]
+}
+
+export default function ExpenseForm({
+  categories,
+  onSubmit,
+  onClose,
+  onManageCategories,
+}: ExpenseFormProps) {
+  const today = todayLocal()
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [date, setDate] = useState(today)
+  const [categoryId, setCategoryId] = useState(categories[0]?.id || '')
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  if (categories.length === 0) {
+    return (
+      <Modal title="Add a category first" onClose={onClose}>
+        <div className="py-6 text-center">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+            <Tag className="h-6 w-6" />
+          </div>
+          <p className="mx-auto mb-6 max-w-xs text-sm text-slate-500">
+            Expenses are grouped by category. Create at least one to start
+            tracking.
+          </p>
+          <button onClick={onManageCategories} className="btn-primary">
+            Create a category
+          </button>
+        </div>
+      </Modal>
+    )
+  }
+
+  const parsedAmount = parseFloat(amount)
+  const valid = parsedAmount > 0 && description.trim() && categoryId && date
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    if (isSubmitting) return
-    
-    const selectedCategory = categories.find(cat => cat.id === formData.categoryId)
-    if (!selectedCategory) return
+    if (!valid || isSubmitting) return
+    const selected = categories.find(c => c.id === categoryId)
+    if (!selected) return
 
     setIsSubmitting(true)
-
     try {
-      const expense = {
-        amount: parseFloat(formData.amount),
-        description: formData.description,
-        date: formData.date,
-        categoryId: selectedCategory.id,
+      await onSubmit({
+        amount: Math.round(parsedAmount * 100) / 100,
+        description: description.trim(),
+        date,
+        categoryId: selected.id,
         category: {
-          id: selectedCategory.id,
-          name: selectedCategory.name,
-          color: selectedCategory.color
-        }
-      }
-
-      await onSubmit(expense)
+          id: selected.id,
+          name: selected.name,
+          color: selected.color,
+          icon: selected.icon,
+        },
+      })
       onClose()
-    } catch (error) {
-      console.error('Error submitting expense:', error)
+    } catch {
+      // Parent surfaces the error; keep the form open so input isn't lost.
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [e.target.name]: e.target.value
-    }))
-  }
-
-  const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) {
-      onClose()
-    }
-  }
-
-  if (categories.length === 0) {
-    return (
-      <div className="modal-backdrop" onClick={handleBackdropClick}>
-        <div className="bg-white rounded-xl shadow-xl w-full max-w-md">
-          <div className="flex items-center justify-between p-6 border-b">
-            <h2 className="text-xl font-semibold text-gray-900">No Categories Available</h2>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <X className="h-5 w-5 text-gray-500" />
-            </button>
-          </div>
-          <div className="p-6 text-center">
-            <div className="text-4xl mb-4">🏷️</div>
-            <p className="text-gray-600 mb-4">You need to create at least one category before adding expenses.</p>
-            <button
-              onClick={onClose}
-              className="btn-primary"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className="modal-backdrop" onClick={handleBackdropClick}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md animate-slide-up">
-        <div className="flex items-center justify-between p-6 border-b">
-          <h2 className="text-xl font-semibold text-gray-900">Add New Expense</h2>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            disabled={isSubmitting}
+    <Modal
+      title="New expense"
+      description="Record what you spent."
+      onClose={onClose}
+      locked={isSubmitting}
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="rounded-2xl bg-slate-50 px-5 py-6 text-center">
+          <label
+            htmlFor="amount"
+            className="text-xs font-medium uppercase tracking-wider text-slate-500"
           >
-            <X className="h-5 w-5 text-gray-500" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label htmlFor="amount" className="block text-sm font-medium text-gray-700 mb-1">
-              Amount ($) *
-            </label>
+            Amount
+          </label>
+          <div className="mt-1 flex items-center justify-center text-slate-900">
+            <span className="mr-1 text-3xl font-semibold text-slate-400">
+              $
+            </span>
             <input
-              type="number"
               id="amount"
-              name="amount"
-              value={formData.amount}
-              onChange={handleChange}
+              type="number"
+              inputMode="decimal"
               step="0.01"
-              min="0"
+              min="0.01"
               max="999999.99"
               required
-              disabled={isSubmitting}
-              className="text-black w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed"
-              placeholder="0.00"
               autoFocus
+              disabled={isSubmitting}
+              value={amount}
+              onChange={e => setAmount(e.target.value)}
+              placeholder="0.00"
+              style={{ width: `${Math.max(amount.length, 4) + 0.5}ch` }}
+              className="tabular max-w-[12ch] border-0 bg-transparent p-0 text-center text-4xl font-semibold tracking-tight placeholder:text-slate-300 focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
           </div>
+        </div>
 
-          <div>
-            <label htmlFor="description" className="block text-sm font-medium text-black mb-1">
-              Description *
-            </label>
-            <textarea
-              id="description"
-              name="description"
-              value={formData.description}
-              onChange={handleChange}
-              required
-              rows={3}
-              maxLength={200}
-              disabled={isSubmitting}
-              className="text-black w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed resize-none"
-              placeholder="What did you spend on?"
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              {formData.description.length}/200 characters
-            </p>
-          </div>
+        <div>
+          <label htmlFor="description" className="label">
+            Description
+          </label>
+          <input
+            id="description"
+            type="text"
+            required
+            maxLength={200}
+            disabled={isSubmitting}
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            placeholder="e.g. Groceries at the market"
+            className="input"
+          />
+        </div>
 
-          <div>
-            <label htmlFor="date" className="block text-sm font-medium text-gray-700 mb-1">
-              Date *
-            </label>
-            <input
-              type="date"
-              id="date"
-              name="date"
-              value={formData.date}
-              onChange={handleChange}
-              required
-              disabled={isSubmitting}
-              max={new Date().toISOString().split('T')[0]}
-              className="text-black w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="categoryId" className="block text-sm font-medium text-gray-700 mb-1">
-              Category *
-            </label>
-            <select
-              id="categoryId"
-              name="categoryId"
-              value={formData.categoryId}
-              onChange={handleChange}
-              required
-              disabled={isSubmitting}
-              className="text-black w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed"
-            >
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex space-x-3 pt-4 border-t">
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <span className="label mb-0">Category</span>
             <button
               type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              onClick={onManageCategories}
+              className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!formData.amount || !formData.description || !formData.categoryId || isSubmitting}
-              className="flex-1 px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
-            >
-              {isSubmitting ? (
-                <>
-                  <div className="spinner mr-2"></div>
-                  Adding...
-                </>
-              ) : (
-                'Add Expense'
-              )}
+              Manage
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {categories.map(c => {
+              const active = c.id === categoryId
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setCategoryId(c.id)}
+                  aria-pressed={active}
+                  className={`flex items-center gap-2 rounded-xl border p-2 text-left text-sm font-medium transition-colors ${
+                    active
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <CategoryIcon
+                    icon={c.icon}
+                    color={active ? '#ffffff' : c.color}
+                    size="sm"
+                  />
+                  <span className="truncate">{c.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="date" className="label">
+            Date
+          </label>
+          <input
+            id="date"
+            type="date"
+            required
+            max={today}
+            disabled={isSubmitting}
+            value={date}
+            onChange={e => setDate(e.target.value)}
+            className="input"
+          />
+        </div>
+
+        <div className="flex gap-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="btn-secondary flex-1"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!valid || isSubmitting}
+            className="btn-primary flex-1"
+          >
+            {isSubmitting && <span className="spinner" />}
+            {isSubmitting ? 'Saving…' : 'Add expense'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }

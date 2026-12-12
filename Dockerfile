@@ -5,7 +5,8 @@ WORKDIR /app
 
 # Install dependencies based on the preferred package manager
 COPY package.json package-lock.json* ./
-RUN npm ci --only=production
+# Dev dependencies (Tailwind, TypeScript, Prisma CLI) are needed to build.
+RUN npm ci --ignore-scripts
 
 # Build the app
 FROM node:18-alpine AS builder

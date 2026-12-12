@@ -1,26 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Required by the Dockerfile, which copies .next/standalone into the runtime image.
+  output: 'standalone',
   eslint: {
+    // Linting runs as its own CI step.
     ignoreDuringBuilds: true,
-  },
-  typescript: {
-    ignoreBuildErrors: false,
-  },
-  images: {
-    domains: [],
-    unoptimized: false,
-  },
-  webpack: (config, { isServer }) => {
-    if (!isServer) {
-      config.resolve.fallback = {
-        fs: false,
-        net: false,
-        dns: false,
-        child_process: false,
-        tls: false,
-      }
-    }
-    return config
   },
 }
 

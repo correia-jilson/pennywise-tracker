@@ -1,158 +1,144 @@
 'use client'
 
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
-import { useState } from 'react'
-
-interface Expense {
-  id: string
-  amount: number
-  description: string
-  date: string
-  category: {
-    id: string
-    name: string
-    color: string
-  }
-}
+import { useMemo, useState } from 'react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { format } from 'date-fns'
+import { BarChart3 } from 'lucide-react'
+import { Expense } from '@/types'
+import { dayKey, formatCurrency, keyToDate, localKey } from '@/lib/utils'
 
 interface ExpenseChartProps {
   expenses: Expense[]
 }
 
+const RANGES = [
+  { label: '7D', days: 7 },
+  { label: '30D', days: 30 },
+  { label: '90D', days: 90 },
+] as const
+
 export default function ExpenseChart({ expenses }: ExpenseChartProps) {
-  const [chartType, setChartType] = useState<'bar' | 'pie'>('bar')
+  const [days, setDays] = useState<number>(30)
 
-  // Prepare data for bar chart (expenses by day)
-  const dailyExpenses = expenses.reduce((acc, expense) => {
-    const date = expense.date
-    acc[date] = (acc[date] || 0) + expense.amount
-    return acc
-  }, {} as Record<string, number>)
-
-  const barData = Object.entries(dailyExpenses)
-    .map(([date, amount]) => ({
-      date: new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      amount
-    }))
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .slice(-7) // Last 7 days
-
-  // Prepare data for pie chart (expenses by category)
-  const categoryExpenses = expenses.reduce((acc, expense) => {
-    const category = expense.category.name
-    const existing = acc.find(item => item.name === category)
-    if (existing) {
-      existing.value += expense.amount
-    } else {
-      acc.push({
-        name: category,
-        value: expense.amount,
-        color: expense.category.color
-      })
+  const { data, total } = useMemo(() => {
+    const byDay = new Map<string, number>()
+    for (const e of expenses) {
+      const k = dayKey(e.date)
+      byDay.set(k, (byDay.get(k) ?? 0) + e.amount)
     }
-    return acc
-  }, [] as Array<{ name: string; value: number; color: string }>)
-
-  if (expenses.length === 0) {
-    return (
-      <div className="h-64 flex items-center justify-center text-gray-500">
-        <div className="text-center">
-          <div className="text-4xl mb-2">📊</div>
-          <p>No data to display</p>
-          <p className="text-sm text-gray-400">Add some expenses to see charts</p>
-        </div>
-      </div>
-    )
-  }
+    // Fill every day in the window, including zero-spend days, so the trend is honest.
+    const out: { key: string; label: string; amount: number }[] = []
+    const now = new Date()
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+      const k = localKey(d)
+      out.push({ key: k, label: format(d, 'MMM d'), amount: byDay.get(k) ?? 0 })
+    }
+    return { data: out, total: out.reduce((s, d) => s + d.amount, 0) }
+  }, [expenses, days])
 
   return (
-    <div>
-      <div className="flex justify-center mb-4">
-        <div className="bg-gray-100 rounded-lg p-1 flex">
-          <button
-            onClick={() => setChartType('bar')}
-            className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${
-              chartType === 'bar'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            Daily Trend
-          </button>
-          <button
-            onClick={() => setChartType('pie')}
-            className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${
-              chartType === 'pie'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            By Category
-          </button>
+    <div className="flex h-full flex-col">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-medium text-slate-500">Spending trend</h3>
+          <p className="tabular mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+            {formatCurrency(total)}
+            <span className="ml-2 text-sm font-normal text-slate-400">
+              last {days} days
+            </span>
+          </p>
+        </div>
+        <div
+          className="flex rounded-xl bg-slate-100 p-1"
+          role="tablist"
+          aria-label="Date range"
+        >
+          {RANGES.map(r => (
+            <button
+              key={r.days}
+              role="tab"
+              aria-selected={days === r.days}
+              onClick={() => setDays(r.days)}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                days === r.days
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="h-64">
-        {chartType === 'bar' ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={barData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-              <XAxis 
-                dataKey="date" 
-                axisLine={false}
-                tickLine={false}
-                tick={{ fontSize: 12, fill: '#6b7280' }}
-              />
-              <YAxis 
-                axisLine={false}
-                tickLine={false}
-                tick={{ fontSize: 12, fill: '#6b7280' }}
-                tickFormatter={(value) => `$${value}`}
-              />
-              <Tooltip 
-                formatter={(value) => [`$${Number(value).toFixed(2)}`, 'Amount']}
-                labelStyle={{ color: '#374151' }}
-                contentStyle={{ 
-                  backgroundColor: '#f9fafb', 
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
-                }}
-              />
-              <Bar 
-                dataKey="amount" 
-                fill="#3b82f6" 
-                radius={[4, 4, 0, 0]}
-              />
-            </BarChart>
-          </ResponsiveContainer>
+      <div className="min-h-64 flex-1">
+        {total === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 text-center">
+            <BarChart3 className="mb-2 h-6 w-6 text-slate-300" />
+            <p className="text-sm font-medium text-slate-600">
+              No spending in this period
+            </p>
+            <p className="text-xs text-slate-400">
+              Expenses you add will appear here.
+            </p>
+          </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={categoryExpenses}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                outerRadius={80}
-                fill="#8884d8"
-                dataKey="value"
-              >
-                {categoryExpenses.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip 
-                formatter={(value) => [`$${Number(value).toFixed(2)}`, 'Amount']}
-                contentStyle={{ 
-                  backgroundColor: '#f9fafb', 
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+            <BarChart
+              data={data}
+              margin={{ top: 4, right: 4, left: -12, bottom: 0 }}
+            >
+              <CartesianGrid vertical={false} stroke="#f1f5f9" />
+              <XAxis
+                dataKey="label"
+                axisLine={false}
+                tickLine={false}
+                minTickGap={24}
+                tick={{ fontSize: 11, fill: '#94a3b8' }}
+              />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                width={56}
+                tick={{ fontSize: 11, fill: '#94a3b8' }}
+                tickFormatter={v =>
+                  `$${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v}`
+                }
+              />
+              <Tooltip
+                cursor={{ fill: '#f1f5f9', radius: 4 }}
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null
+                  const p = payload[0].payload as (typeof data)[number]
+                  return (
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-lg">
+                      <p className="text-xs text-slate-500">
+                        {format(keyToDate(p.key), 'EEE, MMM d')}
+                      </p>
+                      <p className="tabular text-sm font-semibold text-slate-900">
+                        {formatCurrency(p.amount)}
+                      </p>
+                    </div>
+                  )
                 }}
               />
-            </PieChart>
+              <Bar
+                dataKey="amount"
+                fill="#10b981"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={28}
+                activeBar={{ fill: '#059669' }}
+              />
+            </BarChart>
           </ResponsiveContainer>
         )}
       </div>

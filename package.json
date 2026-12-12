@@ -5,6 +5,8 @@
   "description": "A full-stack Next.js expense tracking application",
   "scripts": {
     "dev": "next dev",
+    "start:local": "bash scripts/start.sh",
+    "stop:local": "docker compose stop",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

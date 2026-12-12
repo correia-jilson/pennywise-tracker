@@ -1,15 +1,26 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import { Inter, Instrument_Serif } from 'next/font/google'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'] })
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
+const serif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: '400',
+  style: 'italic',
+  variable: '--font-serif',
+})
 
 export const metadata: Metadata = {
-  title: 'PennyWise Tracker - Smart Expense Management',
-  description: 'Track your expenses wisely with beautiful charts and intuitive category management.',
-  keywords: ['expense tracker', 'personal finance', 'money management', 'budgeting'],
-  authors: [{ name: 'PennyWise Team' }],
-  viewport: 'width=device-width, initial-scale=1',
+  title: 'PennyWise — Know where every penny goes',
+  description:
+    'A calm expense tracker: daily spending trends, category breakdowns and month-over-month change in one dashboard.',
+  keywords: [
+    'expense tracker',
+    'personal finance',
+    'money management',
+    'budgeting',
+  ],
+  icons: { icon: '/favicon.svg' },
 }
 
 export default function RootLayout({
@@ -18,11 +29,8 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      <body className={inter.className}>
-        <div id="root">{children}</div>
-        <div id="modal-root"></div>
-      </body>
+    <html lang="en" className={`${inter.variable} ${serif.variable}`}>
+      <body className={inter.className}>{children}</body>
     </html>
   )
 }

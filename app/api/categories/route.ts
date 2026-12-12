@@ -1,28 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { Prisma } from '@prisma/client'
+import prisma from '@/lib/prisma'
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('userId') || 'demo-user'
+    const userId = request.nextUrl.searchParams.get('userId') || 'demo-user'
 
     const categories = await prisma.category.findMany({
-      where: {
-        userId: userId
-      },
-      orderBy: {
-        name: 'asc'
-      }
+      where: { userId },
+      orderBy: { name: 'asc' },
     })
 
     return NextResponse.json(categories)
   } catch (error) {
     console.error('Error fetching categories:', error)
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     return NextResponse.json(
-      { error: 'Failed to fetch categories', details: errorMessage },
+      { error: 'Failed to fetch categories' },
       { status: 500 }
     )
   }
@@ -31,49 +24,47 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { name, color, icon = 'DollarSign', userId = 'demo-user' } = body
+    const { color, icon = 'DollarSign', userId = 'demo-user' } = body
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
 
-    if (!name || !color) {
+    if (!name || name.length > 50) {
       return NextResponse.json(
-        { error: 'Name and color are required' },
+        { error: 'Name is required (max 50 characters)' },
+        { status: 400 }
+      )
+    }
+    if (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+      return NextResponse.json(
+        { error: 'Color must be a hex value like #10B981' },
         { status: 400 }
       )
     }
 
-    // Ensure user exists
+    // Ensure the (demo) user exists.
     await prisma.user.upsert({
       where: { id: userId },
       update: {},
-      create: {
-        id: userId,
-        email: `${userId}@demo.com`,
-        name: 'Demo User'
-      }
+      create: { id: userId, email: `${userId}@demo.com`, name: 'Demo User' },
     })
 
     const category = await prisma.category.create({
-      data: {
-        name,
-        color,
-        icon,
-        userId
-      }
+      data: { name, color, icon, userId },
     })
 
     return NextResponse.json(category, { status: 201 })
   } catch (error) {
-    console.error('Error creating category:', error)
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-    
-    if (errorMessage.includes('Unique constraint')) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
       return NextResponse.json(
         { error: 'Category with this name already exists' },
         { status: 409 }
       )
     }
-    
+    console.error('Error creating category:', error)
     return NextResponse.json(
-      { error: 'Failed to create category', details: errorMessage },
+      { error: 'Failed to create category' },
       { status: 500 }
     )
   }

@@ -1,241 +1,234 @@
 'use client'
 
 import { useState } from 'react'
-import { X, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, Plus } from 'lucide-react'
 import { Category } from '@/types'
+import Modal from './Modal'
+import CategoryIcon, { ICON_NAMES, CATEGORY_ICONS } from './CategoryIcon'
+import { formatCurrency } from '@/lib/utils'
 
 interface CategoryManagerProps {
   categories: Category[]
-  onAddCategory: (category: Omit<Category, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) => void
+  totals: Record<string, { total: number; count: number }>
+  onAddCategory: (
+    category: Pick<Category, 'name' | 'color' | 'icon'>
+  ) => Promise<void>
   onClose: () => void
 }
 
 const COLORS = [
-  '#EF4444', // Red
-  '#F97316', // Orange
-  '#F59E0B', // Amber
-  '#EAB308', // Yellow
-  '#84CC16', // Lime
-  '#10B981', // Emerald
-  '#06B6D4', // Cyan
-  '#3B82F6', // Blue
-  '#6366F1', // Indigo
-  '#8B5CF6', // Violet
-  '#A855F7', // Purple
-  '#EC4899', // Pink
-  '#6B7280', // Gray
-  '#374151', // Dark Gray
+  '#EF4444',
+  '#F97316',
+  '#F59E0B',
+  '#84CC16',
+  '#10B981',
+  '#06B6D4',
+  '#3B82F6',
+  '#6366F1',
+  '#8B5CF6',
+  '#A855F7',
+  '#EC4899',
+  '#64748B',
 ]
 
-const ICONS = [
-  'DollarSign', 'Utensils', 'Car', 'Music', 'ShoppingBag', 
-  'Heart', 'Receipt', 'Home', 'Briefcase', 'GraduationCap',
-  'Gamepad2', 'Camera', 'Coffee', 'Fuel', 'Shirt'
-]
-
-export default function CategoryManager({ categories, onAddCategory, onClose }: CategoryManagerProps) {
-  const [showForm, setShowForm] = useState(false)
-  const [formData, setFormData] = useState({
-    name: '',
-    color: COLORS[0],
-    icon: 'DollarSign'
-  })
+export default function CategoryManager({
+  categories,
+  totals,
+  onAddCategory,
+  onClose,
+}: CategoryManagerProps) {
+  const [showForm, setShowForm] = useState(categories.length === 0)
+  const [name, setName] = useState('')
+  const [color, setColor] = useState(COLORS[4])
+  const [icon, setIcon] = useState('DollarSign')
+  const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const reset = () => {
+    setName('')
+    setColor(COLORS[4])
+    setIcon('DollarSign')
+    setError(null)
+    setShowForm(false)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    if (isSubmitting) return
-    
-    // Check for duplicate names
-    if (categories.some(cat => cat.name.toLowerCase() === formData.name.toLowerCase())) {
-      alert('A category with this name already exists!')
+    const trimmed = name.trim()
+    if (!trimmed || isSubmitting) return
+    if (categories.some(c => c.name.toLowerCase() === trimmed.toLowerCase())) {
+      setError('You already have a category with this name.')
       return
     }
-
     setIsSubmitting(true)
-
     try {
-      await onAddCategory(formData)
-      setFormData({ name: '', color: COLORS[0], icon: 'DollarSign' })
-      setShowForm(false)
-    } catch (error) {
-      console.error('Error adding category:', error)
+      await onAddCategory({ name: trimmed, color, icon })
+      reset()
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not create category.'
+      )
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [e.target.name]: e.target.value
-    }))
-  }
-
-  const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) {
-      onClose()
-    }
-  }
-
-  const resetForm = () => {
-    setFormData({ name: '', color: COLORS[0], icon: 'DollarSign' })
-    setShowForm(false)
-  }
-
   return (
-    <div className="modal-backdrop" onClick={handleBackdropClick}>
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] overflow-hidden animate-slide-up">
-        <div className="flex items-center justify-between p-6 border-b">
-          <h2 className="text-xl font-semibold text-gray-900">Manage Categories</h2>
+    <Modal
+      title={showForm ? 'New category' : 'Categories'}
+      description={
+        showForm
+          ? 'Pick a name, color and icon.'
+          : `${categories.length} categories`
+      }
+      onClose={onClose}
+      locked={isSubmitting}
+    >
+      {!showForm ? (
+        <div className="space-y-2">
+          {categories.map(c => {
+            const t = totals[c.id]
+            return (
+              <div
+                key={c.id}
+                className="flex items-center gap-3 rounded-xl border border-slate-100 p-3"
+              >
+                <CategoryIcon icon={c.icon} color={c.color} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-slate-900">
+                    {c.name}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {t?.count ?? 0} {t?.count === 1 ? 'expense' : 'expenses'}
+                  </p>
+                </div>
+                <span className="tabular text-sm font-medium text-slate-700">
+                  {formatCurrency(t?.total ?? 0)}
+                </span>
+              </div>
+            )
+          })}
           <button
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-            disabled={isSubmitting}
+            onClick={() => setShowForm(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 p-3.5 text-sm font-medium text-slate-500 transition-colors hover:border-emerald-400 hover:text-emerald-700"
           >
-            <X className="h-5 w-5 text-gray-500" />
+            <Plus className="h-4 w-4" />
+            Add category
           </button>
         </div>
-
-        <div className="p-6 max-h-[calc(90vh-120px)] overflow-y-auto">
-          {!showForm ? (
-            <div className="space-y-4">
-              <button
-                onClick={() => setShowForm(true)}
-                className="w-full flex items-center justify-center p-4 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-gray-400 hover:text-gray-700 transition-colors group"
-              >
-                <Plus className="h-5 w-5 mr-2 group-hover:scale-110 transition-transform" />
-                Add New Category
-              </button>
-
-              <div className="space-y-2">
-                {categories.map((category) => (
-                  <div
-                    key={category.id}
-                    className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-                  >
-                    <div className="flex items-center">
-                      <div
-                        className="w-4 h-4 rounded-full mr-3"
-                        style={{ backgroundColor: category.color }}
-                      />
-                      <span className="font-medium text-gray-900">{category.name}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {categories.length === 0 && (
-                <div className="text-center py-8 text-gray-500">
-                  <div className="text-4xl mb-2">📁</div>
-                  <p>No categories yet</p>
-                  <p className="text-sm text-gray-400">Create your first category to organize expenses</p>
-                </div>
-              )}
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-4">
+            <CategoryIcon icon={icon} color={color} size="lg" />
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                Preview
+              </p>
+              <p className="truncate font-semibold text-slate-900">
+                {name.trim() || 'Category name'}
+              </p>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
-                  Category Name *
-                </label>
-                <input
-                  type="text"
-                  id="name"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  required
-                  maxLength={50}
-                  disabled={isSubmitting}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed"
-                  placeholder="e.g., Groceries, Gas, Entertainment"
-                  autoFocus
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  {formData.name.length}/50 characters
-                </p>
-              </div>
+          </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Color *
-                </label>
-                <div className="grid grid-cols-7 gap-2">
-                  {COLORS.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setFormData(prev => ({ ...prev, color }))}
-                      disabled={isSubmitting}
-                      className={`w-8 h-8 rounded-full border-2 transition-all hover:scale-110 disabled:cursor-not-allowed ${
-                        formData.color === color 
-                          ? 'border-gray-900 ring-2 ring-blue-500 ring-offset-1' 
-                          : 'border-gray-300 hover:border-gray-400'
-                      }`}
-                      style={{ backgroundColor: color }}
-                      title={color}
-                    />
-                  ))}
-                </div>
-                <div className="mt-2 flex items-center">
-                  <div
-                    className="w-4 h-4 rounded-full mr-2"
-                    style={{ backgroundColor: formData.color }}
-                  />
-                  <span className="text-sm text-gray-600">Selected: {formData.color}</span>
-                </div>
-              </div>
+          <div>
+            <label htmlFor="cat-name" className="label">
+              Name
+            </label>
+            <input
+              id="cat-name"
+              type="text"
+              required
+              maxLength={50}
+              autoFocus
+              disabled={isSubmitting}
+              value={name}
+              onChange={e => {
+                setName(e.target.value)
+                setError(null)
+              }}
+              placeholder="e.g. Groceries"
+              className="input"
+            />
+            {error && <p className="mt-1.5 text-sm text-red-600">{error}</p>}
+          </div>
 
-              <div>
-                <label htmlFor="icon" className="block text-sm font-medium text-gray-700 mb-1">
-                  Icon
-                </label>
-                <select
-                  id="icon"
-                  name="icon"
-                  value={formData.icon}
-                  onChange={handleChange}
-                  disabled={isSubmitting}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:cursor-not-allowed"
-                >
-                  {ICONS.map((icon) => (
-                    <option key={icon} value={icon}>
-                      {icon}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex space-x-3 pt-4 border-t">
+          <div>
+            <span className="label">Color</span>
+            <div className="flex flex-wrap gap-2">
+              {COLORS.map(c => (
                 <button
+                  key={c}
                   type="button"
-                  onClick={resetForm}
-                  disabled={isSubmitting}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!formData.name.trim() || isSubmitting}
-                  className="flex-1 px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="spinner mr-2"></div>
-                      Adding...
-                    </>
-                  ) : (
-                    'Add Category'
-                  )}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      </div>
-    </div>
+                  onClick={() => setColor(c)}
+                  aria-label={`Color ${c}`}
+                  aria-pressed={color === c}
+                  className={`h-8 w-8 rounded-full transition-transform hover:scale-110 ${
+                    color === c ? 'ring-2 ring-slate-900 ring-offset-2' : ''
+                  }`}
+                  style={{ backgroundColor: c }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <span className="label">Icon</span>
+            <div className="grid grid-cols-5 gap-2">
+              {ICON_NAMES.map(n => {
+                const Icon = CATEGORY_ICONS[n]
+                const active = icon === n
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setIcon(n)}
+                    aria-label={n}
+                    aria-pressed={active}
+                    className={`flex h-11 items-center justify-center rounded-xl border transition-colors ${
+                      active
+                        ? 'border-transparent'
+                        : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: `${color}1a`,
+                            color,
+                            borderColor: color,
+                          }
+                        : undefined
+                    }
+                  >
+                    <Icon className="h-5 w-5" />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            {categories.length > 0 && (
+              <button
+                type="button"
+                onClick={reset}
+                disabled={isSubmitting}
+                className="btn-secondary flex-1"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={!name.trim() || isSubmitting}
+              className="btn-primary flex-1"
+            >
+              {isSubmitting && <span className="spinner" />}
+              {isSubmitting ? 'Creating…' : 'Create category'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   )
 }

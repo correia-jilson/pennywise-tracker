@@ -91,103 +91,106 @@ async function main() {
   console.log('🏷️ Created categories:', categories.length)
 
   // Create sample expenses
+  // Expenses are calendar days stored at UTC midnight (same as the app's form).
   const now = new Date()
+  const daysAgo = (n: number) =>
+    new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - n))
   const expenses = await Promise.all([
     // Today's expenses
     prisma.expense.create({
       data: {
-        amount: 12.50,
+        amount: 12.5,
         description: 'Coffee and pastry',
-        date: now,
+        date: daysAgo(0),
         categoryId: 'food-category',
         userId: user.id,
       },
     }),
     prisma.expense.create({
       data: {
-        amount: 8.00,
+        amount: 8.0,
         description: 'Bus ticket',
-        date: now,
+        date: daysAgo(0),
         categoryId: 'transport-category',
         userId: user.id,
       },
     }),
-    
+
     // Yesterday's expenses
     prisma.expense.create({
       data: {
         amount: 45.99,
         description: 'Grocery shopping',
-        date: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000),
+        date: daysAgo(1),
         categoryId: 'food-category',
         userId: user.id,
       },
     }),
     prisma.expense.create({
       data: {
-        amount: 15.00,
+        amount: 15.0,
         description: 'Movie ticket',
-        date: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000),
+        date: daysAgo(1),
         categoryId: 'entertainment-category',
         userId: user.id,
       },
     }),
-    
+
     // 2 days ago
     prisma.expense.create({
       data: {
         amount: 89.99,
         description: 'New running shoes',
-        date: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000),
+        date: daysAgo(2),
         categoryId: 'shopping-category',
         userId: user.id,
       },
     }),
     prisma.expense.create({
       data: {
-        amount: 25.00,
+        amount: 25.0,
         description: 'Gym membership',
-        date: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000),
+        date: daysAgo(2),
         categoryId: 'health-category',
         userId: user.id,
       },
     }),
-    
+
     // 3 days ago
     prisma.expense.create({
       data: {
-        amount: 120.00,
+        amount: 120.0,
         description: 'Electricity bill',
-        date: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000),
+        date: daysAgo(3),
         categoryId: 'bills-category',
         userId: user.id,
       },
     }),
     prisma.expense.create({
       data: {
-        amount: 32.50,
+        amount: 32.5,
         description: 'Lunch with friends',
-        date: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000),
+        date: daysAgo(3),
         categoryId: 'food-category',
         userId: user.id,
       },
     }),
-    
+
     // Last week
     prisma.expense.create({
       data: {
         amount: 67.89,
         description: 'Online shopping - electronics',
-        date: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
+        date: daysAgo(7),
         categoryId: 'shopping-category',
         userId: user.id,
       },
     }),
     prisma.expense.create({
       data: {
-        amount: 18.50,
+        amount: 18.5,
         description: 'Taxi ride',
-        date: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000),
+        date: daysAgo(8),
         categoryId: 'transport-category',
         userId: user.id,
       },
@@ -206,7 +209,7 @@ main()
   .then(async () => {
     await prisma.$disconnect()
   })
-  .catch(async (e) => {
+  .catch(async e => {
     console.error('❌ Seed failed:', e)
     await prisma.$disconnect()
     process.exit(1)

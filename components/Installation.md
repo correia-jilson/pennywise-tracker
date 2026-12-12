@@ -11,27 +11,32 @@ Quick setup guide to get PennyWise Tracker running locally.
 ## Installation
 
 1. **Clone the repository**
+
    ```bash
    git clone https://github.com/correia-jilson/pennywise-tracker.git
    cd pennywise-tracker
    ```
 
 2. **Install dependencies**
+
    ```bash
    npm install --legacy-peer-deps
    ```
 
 3. **Set up environment**
+
    ```bash
    cp .env.example .env
    ```
 
 4. **Start database**
+
    ```bash
    docker-compose up -d
    ```
 
 5. **Initialize database**
+
    ```bash
    npx prisma generate
    npx prisma db push
